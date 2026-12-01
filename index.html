@@ -10428,19 +10428,19 @@ const gunsanStorage = {
           toggle.disabled = true;
           try {
             if (!lines) {
-              const response = await fetch("data/route-gaps.geojson?v=intersection-filter");
+              const response = await fetch("data/route-gaps.geojson?v=facility-review");
               if (!response.ok) throw Error();
               const data = await response.json();
               locations=data.features;
               lines = data.features.map(({geometry,properties:p}) => {
-                const line = new kakao.maps.Polyline({path:geometry.coordinates.map(([lng,lat])=>new kakao.maps.LatLng(lat,lng)),strokeColor:"#ae1854",strokeWeight:7,strokeOpacity:1,zIndex:150});
+                const line = new kakao.maps.Polyline({path:geometry.coordinates.map(([lng,lat])=>new kakao.maps.LatLng(lat,lng)),strokeColor:p.구분==="양끝 연결 단절 의심"?"#ae1854":"#bf7422",strokeWeight:7,strokeOpacity:1,zIndex:150});
                 kakao.maps.event.addListener(line,"click",event=>{
                   const info=document.createElement("div");
                   info.style.cssText="padding:12px 28px 12px 12px;white-space:nowrap";
-                  info.textContent=p.노선1+" ↔ "+p.노선2+" · 후보 간격 "+p.끝점간거리_m+" m";
+                  info.textContent=p.노선명+" · "+p.구분+" · "+p.원문;
                   popup.setContent(info); popup.setPosition(event.latLng); popup.open(map);
                 });
-                locationSelect.add(new Option(p.후보번호+" · "+p.노선1+" ↔ "+p.노선2+" ("+p.끝점간거리_m+"m)",String(locationSelect.options.length)));
+                locationSelect.add(new Option(p.구분+" · "+p.노선명,String(locationSelect.options.length)));
                 return line;
               });
             }
@@ -26202,7 +26202,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
 
   const gapPanel=document.createElement("div");
   gapPanel.style.cssText="padding:10px;background:#fff3f7;color:#63133b";
-  gapPanel.innerHTML='<label><input id="allRoadLines" type="checkbox" checked> 도로라인 표시</label><br><label><input type="checkbox" id="gapToggle"> 단절구간 표시</label><br><select id="gapLocation" aria-label="단절구간 위치" style="max-width:100%"><option value="">단절구간 위치 선택</option></select>';
+  gapPanel.innerHTML='<label><input id="allRoadLines" type="checkbox" checked> 도로라인 표시</label><br><label><input type="checkbox" id="gapToggle"> 단절구간 표시</label><br><select id="gapLocation" aria-label="단절구간 위치" style="max-width:100%"><option value="">시설부재·단절후보 위치 선택</option></select>';
   roadPage.appendChild(gapPanel);
   [searchWrap, kindFilters, resultSummary, listContent].forEach(function(el) {
     roadPage.appendChild(el);
