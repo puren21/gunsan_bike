@@ -10045,7 +10045,7 @@ const gunsanStorage = {
   <script src="crossing-model.js?v=20261123-6"></script>
   <link rel="stylesheet" href="bike-racks.css?v=20261123-6">
   <script src="rack-table.js?v=20261123-6"></script>
-  <script src="gap-editor.js?v=layer-buttons"></script>
+  <script src="gap-editor.js?v=gap-style1"></script>
   <script src="bike-racks.js?v=20261123-6"></script>
   <script src="cloud-storage.js?v=gaps3"></script>
   <script src="bike-options.js?v=20261020-34"></script>
@@ -10176,6 +10176,13 @@ const gunsanStorage = {
         DEFAULT_ROAD_LAYER_STACKS[key] = JSON.parse(JSON.stringify(DEFAULT_ROAD_LAYER_STACKS.FARM));
         DEFAULT_ROAD_LAYER_STACKS[key][0].color = DEFAULT_STYLES[key].color;
         DEFAULT_ROAD_LAYER_STACKS[key][0].skyColor = SKY_ROAD_COLORS[key];
+      }
+
+      const lineStyleKeys = [...BIKE_STYLE_KEYS, "GAP", "PLANNED"];
+      for (const [key,color,width] of [["GAP","#AE1854",7],["PLANNED",DEFAULT_STYLES.OTHER.color,4]]) {
+        DEFAULT_STYLES[key] = {...DEFAULT_STYLES.OTHER,color,mid:width};
+        SKY_ROAD_COLORS[key] = color;
+        DEFAULT_ROAD_LAYER_STACKS[key] = [{...DEFAULT_ROAD_LAYER_STACKS.OTHER[0],color,skyColor:color,width}];
       }
 
       // Reference legend palette; migrate only unchanged defaults, preserving custom styling.
@@ -10435,6 +10442,9 @@ const gunsanStorage = {
             button.type='button';button.textContent=label;button.onclick=action;popup.append(button);
           }
           collapseRoadListForMobileSelection();
+        },()=>{
+          const config=getRoadLayerStack("GAP")[0];
+          return {visible:config.visible!==false,strokeColor:getRoadLayerDisplayColor("GAP",config),strokeWeight:mapStrokePx(config.width,1),strokeOpacity:config.opacity/100};
         });
         };startGapControls();
       })();
@@ -14763,7 +14773,7 @@ const gunsanStorage = {
           gunsanStorage.removeItem("labelStyles");
           gunsanStorage.removeItem("townshipLabelStyles");
           syncStyleInputs();
-          BIKE_STYLE_KEYS.forEach(syncRoadLayerStackForStyle);
+          lineStyleKeys.forEach(syncRoadLayerStackForStyle);
           applyStatusStyles();
           applyLabelScale();
           applyLabelAppearance();
@@ -14968,6 +14978,8 @@ const gunsanStorage = {
 
       const ROAD_LAYER_NAMES = Object.fromEntries(BIKE_STYLE_KEYS.map((key, i) => [key, BIKE_CATEGORIES[i]]));
 
+      Object.assign(ROAD_LAYER_NAMES,{GAP:"단절구간",PLANNED:"신규자전거도로"});
+
       function getRoadLayerStack(styleKey) {
         const stack = ROAD_LAYER_STACKS[styleKey];
 
@@ -14986,6 +14998,7 @@ const gunsanStorage = {
       }
 
       function saveRoadLayerStacks() {
+        window.refreshGapLineStyle?.();
         gunsanStorage.setItem(
           "roadLayerStacks",
           JSON.stringify(ROAD_LAYER_STACKS)
@@ -15322,7 +15335,7 @@ const gunsanStorage = {
         const card = document.createElement("section");
         card.className = "layer-style-menu-card";
 
-        BIKE_STYLE_KEYS.forEach(function(styleKey) {
+        lineStyleKeys.forEach(function(styleKey) {
           const stack = getRoadLayerStack(styleKey);
           const enabled = stack.some(function(item) { return item.visible !== false; });
           const row = makeStyleMenuRow(ROAD_LAYER_NAMES[styleKey], "", function() {
@@ -15661,6 +15674,7 @@ const gunsanStorage = {
           list.appendChild(item);
         });
 
+        if(styleKey==='GAP')head.querySelector('.road-layer-add').hidden=true;
         head.querySelector('.road-layer-add').addEventListener('click', function() {
           const top = stack[0] || { color:ROAD_STYLES[styleKey].color, skyColor:ROAD_STYLES[styleKey].color, width:ROAD_STYLES[styleKey].mid };
           stack.unshift({ name:'추가라인', color:top.color, skyColor:top.skyColor || top.color, width:Number(top.width)||3, lineStyle:top.lineStyle || 'inherit', opacity:Number.isFinite(Number(top.opacity))?Number(top.opacity):100, visible:true });
@@ -19535,7 +19549,7 @@ const gunsanStorage = {
 
       function refreshResolutionNormalizedVisuals() {
         // 사용자가 설정한 숫자는 4K 기준값으로 유지하고 화면 출력에만 배율을 적용함.
-        BIKE_STYLE_KEYS.forEach(function(styleKey) {
+        lineStyleKeys.forEach(function(styleKey) {
           syncRoadLayerStackForStyle(styleKey);
         });
 
@@ -25943,6 +25957,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
       }
 
       function getStyleKey(properties, layerId) {
+        if(isPlanned(properties||{})) return "PLANNED";
         return BIKE_STYLE_KEYS[BIKE_CATEGORIES.indexOf(bikeCategory(properties))];
       }
 

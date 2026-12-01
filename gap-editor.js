@@ -1,4 +1,4 @@
-function installGapEditor(map,showProperties) {
+function installGapEditor(map,showProperties,getStyle) {
   const $ = id => document.getElementById(id);
   const panel = $('gapLocation').parentElement;
   const select = $('gapLocation'), toggle = $('gapToggle');
@@ -13,8 +13,19 @@ function installGapEditor(map,showProperties) {
   const pathOf = f=>f.geometry.coordinates.map(coord);
   const collection=()=>Array.from(new Map([...shared,...local].map(f=>[f.id,f])).values());
   let editing=null, selected=null, markers=[], busy=false;
+  const visible=()=>toggle.getAttribute("aria-pressed")==="true" && getStyle().visible;
+  function lineStyle(){
+    const {strokeColor,strokeWeight,strokeOpacity}=getStyle();
+    return {strokeColor,strokeWeight,strokeOpacity,zIndex:150};
+  }
+  window.refreshGapLineStyle=()=>{
+    drawings.forEach(line=>{
+      if(line!==selected)line.setOptions(lineStyle());
+      line.setMap(visible()?map:null);
+    });
+  };
   window.clearGapHighlight=()=>{
-    selected?.setOptions({strokeColor:'#ae1854',strokeWeight:7,zIndex:150});
+    selected?.setOptions(lineStyle());
     selected=null;
     window.gapToolActions=null;
     window.refreshBikeToolButtons?.();
@@ -33,22 +44,22 @@ function installGapEditor(map,showProperties) {
     if(!collection().length)select.textContent='등록된 단절구간이 없습니다.';
     for(const f of collection()){
       const row=document.createElement('button');row.type='button';row.textContent=f.properties.name;
-      const line=new kakao.maps.Polyline({map:toggle.getAttribute("aria-pressed")==="true"?map:null,path:pathOf(f),strokeColor:'#ae1854',strokeWeight:7,zIndex:150,clickable:true});drawings.push(line);
+      const line=new kakao.maps.Polyline({map:visible()?map:null,path:pathOf(f),...lineStyle(),clickable:true});drawings.push(line);
       kakao.maps.event.addListener(line,'click',()=>{if(active||busy)return;kakao.maps.event.preventMap();choose(f,line);});
-      row.onclick=()=>{window.selectBikeLayer(1);drawings.forEach(l=>l.setMap(map));const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);choose(f,line);};select.append(row);
+      row.onclick=()=>{window.selectBikeLayer(1);window.refreshGapLineStyle();const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);choose(f,line);};select.append(row);
     }
   }
   const surface=$('map');
   let start=null;
   surface.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];},true);
   surface.addEventListener('click',e=>{
-    if(active||busy||toggle.getAttribute("aria-pressed")!=="true"||panel.hidden||!start)return;
+    if(active||busy||!visible()||panel.hidden||!start)return;
     if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;
     const bounds=surface.getBoundingClientRect(), x=e.clientX-bounds.left,y=e.clientY-bounds.top;
     if(pickNear(x,y))e.stopImmediatePropagation();
   },true);
   window.pickGapAt=position=>{
-    if(active||busy||toggle.getAttribute("aria-pressed")!=="true"||panel.hidden)return false;
+    if(active||busy||!visible()||panel.hidden)return false;
     const point=map.getProjection().containerPointFromCoords(position);
     return pickNear(point.x,point.y);
   };
