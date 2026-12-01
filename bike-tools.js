@@ -244,6 +244,13 @@ window.installBikeTools = function(api) {
     $('bikePartSelect').replaceChildren(...parts.map((p,i)=>new Option('부분 '+(i+1),String(i))));$('bikePartSelect').value=String(part);$('bikePartLabel').hidden=parts.length<2;$('bikePartSelect').disabled=!f;
     attrDirty=false;updateUI();
   }
+  window.refreshBikeToolButtons=updateUI;
+  for(const tool of ['vertex','delete']){
+    $('bikeTool-'+tool).addEventListener('click',event=>{
+      const action=window.gapToolActions?.[tool];
+      if(action){event.stopImmediatePropagation();action();}
+    },true);
+  }
   function updateUI() {
     $('bikeTableBtn').disabled=!ready||busy;
     $('bikeTableDelete').disabled=busy||!tableEditing||!selected.size;updateTableEditingUI();$('bikeTableSave').disabled=busy||!ready;$('bikeTableCancel').disabled=busy||(!dirty&&!attrDirty&&!stagedImport&&!capture.length);
@@ -251,7 +258,7 @@ window.installBikeTools = function(api) {
     if(!tablePanel.hidden)$('bikeTableCount').textContent=tablePanel.querySelectorAll('tbody tr').length+' / '+dataset.features.length+'개 · 선택 '+selected.size+'개';
     $('bikeSelectionState').textContent=selected.size?selected.size+'개 라인 선택'+(active()?' · '+nameOf(active()):''):'선택한 라인 없음';
     for(const tool of ['select','draw','vertex','split','multi','merge','connect'])$('bikeTool-'+tool).setAttribute('aria-pressed',String(mode===tool));
-    $('bikeTool-vertex').disabled=!activeId;$('bikeTool-split').disabled=!selected.size;$('bikeTool-merge').disabled=busy;$('bikeTool-connect').disabled=busy;$('bikeTool-delete').disabled=!selected.size;
+    $('bikeTool-vertex').disabled=!activeId&&!window.gapToolActions;$('bikeTool-split').disabled=!selected.size;$('bikeTool-merge').disabled=busy;$('bikeTool-connect').disabled=busy;$('bikeTool-delete').disabled=!selected.size&&!window.gapToolActions;
     $('bikeTool-undo').disabled=!undoStack.length&&!attrDirty;$('bikeTool-redo').disabled=!redoStack.length;
     for(const id of ['bikeSaveBtn','bikeStopBtn','bikeEditorClose','bikeEditorBtn'])$(id).disabled=busy;
     $('bikeAttributes').disabled=busy||!activeId;$('bikeRouteName').disabled=busy||!activeId;$('bikePanelImport').disabled=busy;

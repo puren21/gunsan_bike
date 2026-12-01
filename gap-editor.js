@@ -16,12 +16,16 @@ function installGapEditor(map,showProperties) {
   window.clearGapHighlight=()=>{
     selected?.setOptions({strokeColor:'#ae1854',strokeWeight:7,zIndex:150});
     selected=null;
+    window.gapToolActions=null;
+    window.refreshBikeToolButtons?.();
   };
   function choose(f,line){
     if(active||busy)return;
     showProperties(f,line,{'수정':()=>begin(f),'삭제':()=>erase(f)});
     line.setOptions({strokeColor:'#ff7500',strokeWeight:10,zIndex:300});
     selected=line;
+    window.gapToolActions={vertex:()=>begin(f),delete:()=>erase(f)};
+    window.refreshBikeToolButtons?.();
   }
   function paint(){
     drawings.forEach(l=>l.setMap(null));drawings=[];
@@ -34,6 +38,26 @@ function installGapEditor(map,showProperties) {
       row.onclick=()=>{toggle.checked=true;drawings.forEach(l=>l.setMap(map));const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);choose(f,line);};select.append(row);
     }
   }
+  const surface=$('map');
+  let start=null;
+  surface.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];},true);
+  surface.addEventListener('click',e=>{
+    if(active||busy||!toggle.checked||panel.hidden||!start)return;
+    if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;
+    const bounds=surface.getBoundingClientRect(), x=e.clientX-bounds.left,y=e.clientY-bounds.top;
+    const projection=map.getProjection();
+    let nearest=null, distance=12;
+    for(const [index,f] of collection().entries()){
+      const path=pathOf(f).map(p=>projection.containerPointFromCoords(p));
+      for(let i=1;i<path.length;i++){
+        const a=path[i-1],b=path[i],dx=b.x-a.x,dy=b.y-a.y;
+        const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+        const d=Math.hypot(x-a.x-t*dx,y-a.y-t*dy);
+        if(d<distance){distance=d;nearest=[f,drawings[index]];}
+      }
+    }
+    if(nearest){e.stopImmediatePropagation();choose(...nearest);}
+  },true);
   toggle.onchange=paint;
   function refresh(){draft.setPath(points.map(coord));$('gapUndo').disabled=!points.length;$('gapSave').disabled=points.length<2;msg('지도에서 경로를 차례로 누르세요. 입력한 점 '+points.length+'개');}
   function finish(){markers.forEach(m=>m.setMap(null));markers=[];editing=null;active=false;points=[];draft.setMap(null);$('gapDraft').hidden=true;$('gapDraw').disabled=false;map.setCursor('');}
