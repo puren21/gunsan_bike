@@ -9782,6 +9782,7 @@ const gunsanStorage = {
       <button id="roadLayerEditorClose" class="road-layer-editor-close" type="button" aria-label="닫기">×</button>
     </div>
     <div id="roadLayerUnifiedScroll">
+      <label style="display:block;padding:12px"><input type="checkbox" id="gapToggle"> 단절구간 <small>연결 공백 후보 28쌍</small></label>
       <div id="roadLayerEditorBody"></div>
       <div id="roadLayerCustomizationBody"></div>
       <div class="road-layer-editor-note">각 라인별로 색상·두께·투명도를 조절하고 체크박스로 켜고 끌 수 있습니다. 색상은 컬러피커 또는 HEX 코드(#RRGGBB)로 직접 입력할 수 있고, 투명도는 슬라이더 또는 숫자(0~100)로 입력할 수 있습니다. 목록의 위쪽 선이 지도에서도 위에 표시되며, + 라인 추가 후 ▲▼로 순서를 변경할 수 있습니다.</div>
@@ -10414,6 +10415,35 @@ const gunsanStorage = {
 
       // 초기 화면은 일반 지도로 시작함.
       map.setMapTypeId(kakao.maps.MapTypeId.ROADMAP);
+      (() => {
+        const toggle = document.getElementById("gapToggle");
+        const popup = new kakao.maps.InfoWindow({removable:true});
+        let lines;
+        toggle.onchange = async () => {
+          toggle.disabled = true;
+          try {
+            if (!lines) {
+              const response = await fetch("data/route-gaps.geojson");
+              if (!response.ok) throw Error();
+              const data = await response.json();
+              lines = data.features.map(({geometry,properties:p}) => {
+                const line = new kakao.maps.Polyline({path:geometry.coordinates.map(([lng,lat])=>new kakao.maps.LatLng(lat,lng)),strokeColor:"#ae1854",strokeWeight:7,strokeOpacity:1,zIndex:150});
+                kakao.maps.event.addListener(line,"click",event=>{
+                  const info=document.createElement("div");
+                  info.style.cssText="padding:12px 28px 12px 12px;white-space:nowrap";
+                  info.textContent=p.노선1+" ↔ "+p.노선2+" · 후보 간격 "+p.끝점간거리_m+" m";
+                  popup.setContent(info); popup.setPosition(event.latLng); popup.open(map);
+                });
+                return line;
+              });
+            }
+            popup.close();
+            lines.forEach(line=>line.setMap(toggle.checked ? map : null));
+          } catch { toggle.checked=false; alert("단절구간 자료를 불러올 수 없습니다."); }
+          finally { toggle.disabled=false; }
+        };
+      })();
+
 
 
       /* 첫 실행 읍면동 선택 레이어 */
