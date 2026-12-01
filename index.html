@@ -9672,7 +9672,10 @@ const gunsanStorage = {
 
 </style>
 
-</head>
+<style>
+.bike-layer-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px}.bike-layer-tabs>div{display:flex;align-items:center;gap:3px}.bike-layer-tabs button,#plannedRoadList button{padding:7px 5px;border:0;background:#f1f4f5;cursor:pointer;border-radius:5px}.bike-layer-tabs button[aria-pressed=true]{background:#174f55;color:white}
+#roadMenuRoadPage section[hidden]{display:none!important}#plannedRoadList{display:grid;gap:4px;padding:8px}#plannedRoadList button{text-align:left}#gapRoadPane{padding:8px}#gapLocation{max-width:100%}
+</style></head>
 
 <body>
   <div id="map"></div>
@@ -10421,6 +10424,7 @@ const gunsanStorage = {
         const toggle = document.getElementById("gapToggle");
         if(!toggle){setTimeout(startGapControls,100);return;}
         document.getElementById("allRoadLines").onchange=()=>{applyRoadVisibility();updateLabels();};
+        document.getElementById("plannedToggle").onchange=()=>{applyRoadVisibility();updateLabels();};
         installGapEditor(map);
         };startGapControls();
       })();
@@ -11457,8 +11461,12 @@ const gunsanStorage = {
         });
       }
 
+      function isPlanned(props) {
+        const clean=value=>String(value??"").replace(/\s+/g,"");
+        return clean(props.구분||props.GUBUN||props.자전거도로)==="기타" && clean(props.특이사항||props.비고)==="향후계획";
+      }
       function isRoadDatasetVisible(road) {
-        if (!road || road._listHidden || document.getElementById("allRoadLines")?.checked === false) return false;
+        if (!road || road._listHidden || document.getElementById(isPlanned(road.properties||{})?"plannedToggle":"allRoadLines")?.checked === false) return false;
         if (road.layerId === "rural") return changedRoadDatasetVisible;
         return true;
       }
@@ -17523,7 +17531,7 @@ const gunsanStorage = {
 
         // 자전거도로 총연장은 속성값이 아니라 실제 라인 geometry 길이로 계산함.
 
-        const groupKey = layerId + "::" + number;
+        const groupKey = layerId + "::" + number + (isPlanned(properties)?"::planned":"");
         const color = getColor(properties, layerId);
         const statusKey = getRoadStatusKey(properties, layerId);
 
@@ -18888,7 +18896,20 @@ const gunsanStorage = {
       /*
        * 노선목록 생성
        */
+      window.refreshPlannedRoadList=function(){
+        const list=document.getElementById("plannedRoadList");if(!list)return;
+        list.replaceChildren();
+        const planned=Array.from(groups.values()).filter(g=>g.roads.some(r=>isPlanned(r.properties)));
+        planned.sort((a,b)=>a.number.localeCompare(b.number,"ko",{numeric:true}));
+        for(const g of planned){
+          const btn=document.createElement("button");btn.type="button";btn.textContent=g.number;
+          btn.onclick=()=>{document.getElementById("plannedToggle").checked=true;applyRoadVisibility();updateLabels();selectGroup(g.key);};
+          list.append(btn);
+        }
+        if(!planned.length)list.textContent="등록된 신규자전거도로가 없습니다.";
+      };
       function makeLists() {
+        window.refreshPlannedRoadList();
         makeLayerList("city", "cityList");
         makeLayerList("rural", "ruralList");
         filterRoadList(document.getElementById("roadSearch").value);
@@ -18902,7 +18923,7 @@ const gunsanStorage = {
 
         Array.from(groups.values())
           .filter(function (group) {
-            return group.layerId === layerId;
+            return group.layerId === layerId && !group.roads.every(r=>isPlanned(r.properties));
           })
           .sort(function (a, b) {
             return a.number.localeCompare(
@@ -18944,7 +18965,7 @@ const gunsanStorage = {
             row.className=button.className;row.dataset.key=group.key;
             button.className="road-name-select";button.style.cssText="background:transparent;border:0;cursor:pointer;font:inherit";
             const check=document.createElement("input"); check.type="checkbox";check.checked=!group.roads.some(road=>road._listHidden);
-            check.setAttribute("aria-label",mainText+" 도로라인 표시");
+            check.setAttribute("aria-label",mainText+" 자전거도로 표시");
             check.onchange=()=>{group.roads.forEach(road=>{road._listHidden=!check.checked});applyRoadVisibility();updateLabels();};
             row.append(check,button);container.appendChild(row);
           });
@@ -26163,13 +26184,28 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
   const racksPage=document.createElement('div');racksPage.id='roadMenuRacksPage';racksPage.className='road-menu-page';racksPage.innerHTML='<p>보관대를 불러오는 중입니다.</p>';
   const crossingsPage=document.createElement('div');crossingsPage.id='roadMenuCrossingsPage';crossingsPage.className='road-menu-page';crossingsPage.innerHTML='<p>횡단도로를 불러오는 중입니다.</p>';
 
-  const gapPanel=document.createElement("div");
-  gapPanel.style.cssText="padding:10px;background:#fff3f7;color:#63133b";
-  gapPanel.innerHTML='<label><input id="allRoadLines" type="checkbox" checked> 도로라인 표시</label><br><label><input type="checkbox" id="gapToggle"> 단절구간 표시</label><br><select id="gapLocation" aria-label="단절구간 위치" style="max-width:100%"><option value="">직접 입력한 단절구간</option></select>';
-  roadPage.appendChild(gapPanel);
-  [searchWrap, kindFilters, resultSummary, listContent].forEach(function(el) {
-    roadPage.appendChild(el);
+  const layerTabs=document.createElement("div");
+  layerTabs.className="bike-layer-tabs";
+  roadPage.append(layerTabs);
+  const paneIds=["existingRoadPane","gapRoadPane","plannedRoadPane"];
+  const names=["자전거도로","단절구간","신규자전거도로"];
+  const toggleIds=["allRoadLines","gapToggle","plannedToggle"];
+  const panes=paneIds.map((id,i)=>{
+    const pane=document.createElement("section");pane.id=id;roadPage.append(pane);
+    const row=document.createElement("div"),box=document.createElement("input"),tab=document.createElement("button");
+    box.type="checkbox";box.id=toggleIds[i];box.checked=i===0;box.setAttribute("aria-label",names[i]+" 지도 표시");
+    tab.type="button";tab.textContent=names[i];tab.setAttribute("aria-controls",id);
+    tab.onclick=()=>selectLayer(i);
+    row.append(box,tab);layerTabs.append(row);return pane;
   });
+  function selectLayer(index){
+    panes.forEach((pane,i)=>{pane.hidden=i!==index;layerTabs.children[i].lastChild.setAttribute("aria-pressed",String(i===index));});
+    if(index===2)window.refreshPlannedRoadList?.();
+  }
+  panes[1].innerHTML='<select id="gapLocation" aria-label="단절구간 목록"></select>';
+  panes[2].innerHTML='<div id="plannedRoadList"></div>';
+  [searchWrap,kindFilters,resultSummary,listContent].forEach(el=>panes[0].append(el));
+  selectLayer(0);
 
   // 도로목록 페이지 상단에 기존/변경 도로구간 비교 레이어 관리 영역을 배치함.
   setTimeout(function() {
