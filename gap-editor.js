@@ -34,7 +34,7 @@ function installGapEditor(map,showProperties) {
     for(const f of collection()){
       const row=document.createElement('button');row.type='button';row.textContent=f.properties.name;
       const line=new kakao.maps.Polyline({map:toggle.checked?map:null,path:pathOf(f),strokeColor:'#ae1854',strokeWeight:7,zIndex:150,clickable:true});drawings.push(line);
-      kakao.maps.event.addListener(line,'click',()=>choose(f,line));
+      kakao.maps.event.addListener(line,'click',()=>{if(active||busy)return;kakao.maps.event.preventMap();choose(f,line);});
       row.onclick=()=>{toggle.checked=true;drawings.forEach(l=>l.setMap(map));const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);choose(f,line);};select.append(row);
     }
   }
@@ -45,6 +45,14 @@ function installGapEditor(map,showProperties) {
     if(active||busy||!toggle.checked||panel.hidden||!start)return;
     if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;
     const bounds=surface.getBoundingClientRect(), x=e.clientX-bounds.left,y=e.clientY-bounds.top;
+    if(pickNear(x,y))e.stopImmediatePropagation();
+  },true);
+  window.pickGapAt=position=>{
+    if(active||busy||!toggle.checked||panel.hidden)return false;
+    const point=map.getProjection().containerPointFromCoords(position);
+    return pickNear(point.x,point.y);
+  };
+  function pickNear(x,y){
     const projection=map.getProjection();
     let nearest=null, distance=12;
     for(const [index,f] of collection().entries()){
@@ -56,8 +64,9 @@ function installGapEditor(map,showProperties) {
         if(d<distance){distance=d;nearest=[f,drawings[index]];}
       }
     }
-    if(nearest){e.stopImmediatePropagation();choose(...nearest);}
-  },true);
+    if(!nearest)return false;
+    choose(...nearest);return true;
+  }
   toggle.onchange=paint;
   function refresh(){draft.setPath(points.map(coord));$('gapUndo').disabled=!points.length;$('gapSave').disabled=points.length<2;msg('지도에서 경로를 차례로 누르세요. 입력한 점 '+points.length+'개');}
   function finish(){markers.forEach(m=>m.setMap(null));markers=[];editing=null;active=false;points=[];draft.setMap(null);$('gapDraft').hidden=true;$('gapDraw').disabled=false;map.setCursor('');}
