@@ -10045,9 +10045,9 @@ const gunsanStorage = {
   <script src="crossing-model.js?v=20261123-6"></script>
   <link rel="stylesheet" href="bike-racks.css?v=20261123-6">
   <script src="rack-table.js?v=20261123-6"></script>
-  <script src="gap-editor.js?v=gap-panel4"></script>
+  <script src="gap-editor.js?v=gap-edit5"></script>
   <script src="bike-racks.js?v=20261123-6"></script>
-  <script src="cloud-storage.js?v=gaps2"></script>
+  <script src="cloud-storage.js?v=gaps3"></script>
   <script src="bike-options.js?v=20261020-34"></script>
   <script src="bike-tools.js?v=20261123-6"></script>
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=7ee4bab8cd4d6be6d0d68a49e9b4502b&libraries=services&autoload=false"
@@ -10425,11 +10425,15 @@ const gunsanStorage = {
         if(!toggle){setTimeout(startGapControls,100);return;}
         document.getElementById("allRoadLines").onchange=()=>{applyRoadVisibility();updateLabels();};
         document.getElementById("plannedToggle").onchange=()=>{applyRoadVisibility();updateLabels();};
-        installGapEditor(map,(feature,line)=>{
+        installGapEditor(map,(feature,line,actions)=>{
           resetSelection();closeRoadPopup();
           const coords=feature.geometry.coordinates;
           const position=c=>c[1].toFixed(6)+", "+c[0].toFixed(6);
-          createFixedRoadPopup('<div class="road-popup"><div class="popup-drag-handle popup-header"><button class="popup-close" onclick="closeRoadPopup()">×</button><div class="popup-eyebrow">단절구간</div><div class="popup-title">'+escapeHTML(feature.properties.name)+'</div></div><div class="road-attributes">'+row("구분","단절구간")+row("연장",(line.getLength()/1000).toFixed(3)," km")+row("기점 (위도, 경도)",position(coords[0]))+row("종점 (위도, 경도)",position(coords[coords.length-1]))+'</div></div>');
+          const popup=createFixedRoadPopup('<div class="road-popup"><div class="popup-drag-handle popup-header"><button class="popup-close" onclick="closeRoadPopup()">×</button><div class="popup-eyebrow">단절구간</div><div class="popup-title">'+escapeHTML(feature.properties.name)+'</div></div><div class="road-attributes">'+row("구분","단절구간")+row("연장",(line.getLength()/1000).toFixed(3)," km")+row("기점 (위도, 경도)",position(coords[0]))+row("종점 (위도, 경도)",position(coords[coords.length-1]))+'</div></div>');
+          for(const [label,action] of Object.entries(actions)){
+            const button=document.createElement('button');
+            button.type='button';button.textContent=label;button.onclick=action;popup.append(button);
+          }
           collapseRoadListForMobileSelection();
         });
         };startGapControls();
@@ -19251,6 +19255,7 @@ const gunsanStorage = {
       }
 
       function closeRoadPopup() {
+        window.clearGapHighlight?.();
         // 사용자가 X로 닫은 뒤 지도 이동/확대축소에서 자동으로 다시 열리지 않도록 상태도 함께 해제
         selectedRoadPopupState = null;
         if (roadPopupOverlay) {

@@ -10,8 +10,8 @@ const listeners=new Set();
 try{session=JSON.parse(localStorage.getItem(sessionKey)||'null');}catch(e){}
 function notify(){listeners.forEach(fn=>fn());}
 function remember(next){session=next?{...next,expires_at:next.expires_at||Math.floor(Date.now()/1000)+Number(next.expires_in||3600)}:null;next=session;if(next)localStorage.setItem(sessionKey,JSON.stringify(next));else localStorage.removeItem(sessionKey);notify();}
-async function request(path,{body,token,method='GET'}={}){
- const headers={apikey:KEY,'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;
+async function request(path,{body,token,method='GET',representation=false}={}){
+ const headers={apikey:KEY,'Content-Type':'application/json'};if(representation)headers.Prefer='return=representation';if(token)headers.Authorization='Bearer '+token;
  const response=await fetch(URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});
  let data;try{data=await response.json();}catch(e){data=null;}
  if(!response.ok){const error=new Error(data?.message||data?.msg||data?.error_description||'공용저장소에 연결하지 못했습니다.');error.status=response.status;throw error;}return data;
@@ -51,6 +51,11 @@ const cloud=window.GunsanCloud={
  normalizeData:normalizeWidths,
  async loadGaps(){return await request('/rest/v1/gunsan_bike_gaps?select=id,name,coords&order=name,id');},
  async insertGap(row){return await request('/rest/v1/gunsan_bike_gaps',{method:'POST',token:await token(),body:row});},
+ async changeGap(feature, changes){
+  const filter=new URLSearchParams({id:'eq.'+feature.id,name:'eq.'+feature.properties.name,coords:'eq.'+JSON.stringify(feature.geometry.coordinates),select:'id'});
+  const rows=await request('/rest/v1/gunsan_bike_gaps?'+filter,{method:changes?'PATCH':'DELETE',body:changes,token:await token(),representation:true});
+  if(rows?.length!==1)throw Error('편집 권한 또는 다른 기기에서 변경된 내용을 확인하세요.');
+ },
  get revision(){return revision;},get loggedIn(){return !!session;},get email(){return session?.user?.email||'';},
  subscribe(fn){listeners.add(fn);},
  // Initialization is single-flight. Never advance an active editor's baseline by reloading.
