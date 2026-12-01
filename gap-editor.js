@@ -14,14 +14,15 @@ function installGapEditor(map) {
   const collection=()=>Array.from(new Map([...shared,...local].map(f=>[f.id,f])).values());
   function paint(){
     drawings.forEach(l=>l.setMap(null));drawings=[];
-    select.replaceChildren(new Option('직접 입력한 단절구간 ('+collection().length+'개)',''));
+    select.replaceChildren();
+    if(!collection().length)select.textContent='등록된 단절구간이 없습니다.';
     for(const f of collection()){
-      select.add(new Option(f.properties.name,f.id));
+      const row=document.createElement('button');row.type='button';row.textContent=f.properties.name;
+      row.onclick=()=>{toggle.checked=true;paint();const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);};select.append(row);
       if(toggle.checked)drawings.push(new kakao.maps.Polyline({map,path:pathOf(f),strokeColor:'#ae1854',strokeWeight:7,zIndex:150}));
     }
   }
   toggle.onchange=paint;
-  select.onchange=()=>{const f=collection().find(f=>f.id===select.value);if(!f)return;toggle.checked=true;paint();select.value=f.id;const b=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>b.extend(p));map.setBounds(b);};
   function refresh(){draft.setPath(points.map(coord));$('gapUndo').disabled=!points.length;$('gapSave').disabled=points.length<2;msg('지도에서 경로를 차례로 누르세요. 입력한 점 '+points.length+'개');}
   function finish(){active=false;points=[];draft.setMap(null);$('gapDraft').hidden=true;$('gapDraw').disabled=false;map.setCursor('');}
   $('gapDraw').onclick=()=>{active=true;points=[];toggle.checked=true;paint();$('gapName').value='';$('gapDraft').hidden=false;$('gapDraw').disabled=true;map.setCursor('crosshair');draft=new kakao.maps.Polyline({map,path:[],strokeColor:'#ed6825',strokeWeight:6,zIndex:170});refresh();};

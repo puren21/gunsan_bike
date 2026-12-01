@@ -9674,7 +9674,7 @@ const gunsanStorage = {
 
 <style>
 .bike-layer-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px}.bike-layer-tabs>div{display:flex;align-items:center;gap:3px}.bike-layer-tabs button,#plannedRoadList button{padding:7px 5px;border:0;background:#f1f4f5;cursor:pointer;border-radius:5px}.bike-layer-tabs button[aria-pressed=true]{background:#174f55;color:white}
-#roadMenuRoadPage section[hidden]{display:none!important}#plannedRoadList{display:grid;gap:4px;padding:8px}#plannedRoadList button{text-align:left}#gapRoadPane{padding:8px}#gapLocation{max-width:100%}
+#roadMenuRoadPage section[hidden]{display:none!important}#plannedRoadList{display:grid;gap:4px;padding:8px}#plannedRoadList button{text-align:left}#gapRoadPane{padding:8px}#gapLocation{max-width:100%} #plannedRoadList button,#gapLocation button{display:block;width:100%;text-align:left;font-family:inherit;font-weight:400;font-size:16px!important;line-height:1.3;min-height:50px;padding:11px 12px;border:0;border-bottom:1px solid #dee5e5;background:white;cursor:pointer}
 </style></head>
 
 <body>
@@ -10045,7 +10045,7 @@ const gunsanStorage = {
   <script src="crossing-model.js?v=20261123-6"></script>
   <link rel="stylesheet" href="bike-racks.css?v=20261123-6">
   <script src="rack-table.js?v=20261123-6"></script>
-  <script src="gap-editor.js?v=shared2"></script>
+  <script src="gap-editor.js?v=visible-list3"></script>
   <script src="bike-racks.js?v=20261123-6"></script>
   <script src="cloud-storage.js?v=gaps2"></script>
   <script src="bike-options.js?v=20261020-34"></script>
@@ -18961,13 +18961,7 @@ const gunsanStorage = {
               selectGroup(group.key);
             };
 
-            const row=document.createElement("div");
-            row.className=button.className;row.dataset.key=group.key;
-            button.className="road-name-select";button.style.cssText="background:transparent;border:0;cursor:pointer;font:inherit";
-            const check=document.createElement("input"); check.type="checkbox";check.checked=!group.roads.some(road=>road._listHidden);
-            check.setAttribute("aria-label",mainText+" 자전거도로 표시");
-            check.onchange=()=>{group.roads.forEach(road=>{road._listHidden=!check.checked});applyRoadVisibility();updateLabels();};
-            row.append(check,button);container.appendChild(row);
+            container.appendChild(button);
           });
       }
 
@@ -26203,7 +26197,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
     panes.forEach((pane,i)=>{pane.hidden=i!==index;layerTabs.children[i].lastChild.setAttribute("aria-pressed",String(i===index));});
     if(index===2)window.refreshPlannedRoadList?.();
   }
-  panes[1].innerHTML='<select id="gapLocation" aria-label="단절구간 목록"></select>';
+  panes[1].innerHTML='<div id="gapLocation" aria-label="단절구간 목록">불러오는 중…</div>';
   panes[2].innerHTML='<div id="plannedRoadList"></div>';
   [searchWrap,kindFilters,resultSummary,listContent].forEach(el=>panes[0].append(el));
   selectLayer(0);
