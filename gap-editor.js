@@ -3,7 +3,7 @@ function installGapEditor(map, getToken) {
   const panel = $('gapLocation').parentElement;
   const select = $('gapLocation'), toggle = $('gapToggle');
   const controls = document.createElement('div');
-  controls.innerHTML = '<button type="button" id="gapDraw">선 그리기</button> <button type="button" id="gapShare">공용 지도에 저장</button><div id="gapDraft" hidden><label>구간명 <input id="gapName" maxlength="80"></label><br><button id="gapUndo">마지막 점 취소</button> <button id="gapSave">이 기기에 저장</button> <button id="gapCancel">취소</button></div><small id="gapStatus" role="status"></small>';
+  controls.innerHTML = '<button type="button" id="gapDraw">선 그리기</button> <button type="button" id="gapShare">공용 지도에 저장</button><div id="gapDraft" hidden><label>구간명 <input id="gapName" maxlength="80"></label><br><button id="gapUndo">마지막 점 취소</button> <button id="gapSave">이 기기에 저장</button> <button id="gapCancel">취소</button></div><label id="gapAuth" hidden>GitHub 저장 토큰 <input type="password" id="gapToken" autocomplete="off"></label><small id="gapStatus" role="status"></small>';
   panel.append(controls);
   const key='gunsan.manual.gaps.v1';
   let local=[], shared=[], drawings=[], points=[], draft=null, active=false;
@@ -37,8 +37,9 @@ function installGapEditor(map, getToken) {
   };
   $('gapShare').onclick=async()=>{
     if(!local.length){msg('먼저 선을 그려 이 기기에 저장하세요.');return;}
-    const token=getToken()||prompt('공용 지도 저장에 사용할 GitHub 저장 토큰을 입력하세요.');
-    if(!token)return;
+    const token=getToken()||$('gapToken').value.trim();
+    if(!token){$('gapAuth').hidden=false;$('gapToken').focus();msg('토큰 입력 후 공용 지도에 저장을 누르세요.');return;}
+    $('gapToken').value='';$('gapAuth').hidden=true;
     const url='https://api.github.com/repos/puren21/gunsan_bike/contents/data/route-gaps.geojson', headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json'};
     $('gapShare').disabled=true;
     try{
