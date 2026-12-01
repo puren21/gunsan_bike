@@ -9782,7 +9782,7 @@ const gunsanStorage = {
       <button id="roadLayerEditorClose" class="road-layer-editor-close" type="button" aria-label="닫기">×</button>
     </div>
     <div id="roadLayerUnifiedScroll">
-      <label style="display:block;padding:12px"><input type="checkbox" id="gapToggle"> 단절구간 <small>연결 공백 후보 28쌍</small></label>
+
       <div id="roadLayerEditorBody"></div>
       <div id="roadLayerCustomizationBody"></div>
       <div class="road-layer-editor-note">각 라인별로 색상·두께·투명도를 조절하고 체크박스로 켜고 끌 수 있습니다. 색상은 컬러피커 또는 HEX 코드(#RRGGBB)로 직접 입력할 수 있고, 투명도는 슬라이더 또는 숫자(0~100)로 입력할 수 있습니다. 목록의 위쪽 선이 지도에서도 위에 표시되며, + 라인 추가 후 ▲▼로 순서를 변경할 수 있습니다.</div>
@@ -10416,7 +10416,12 @@ const gunsanStorage = {
       // 초기 화면은 일반 지도로 시작함.
       map.setMapTypeId(kakao.maps.MapTypeId.ROADMAP);
       (() => {
+        const startGapControls=()=>{
         const toggle = document.getElementById("gapToggle");
+        if(!toggle){setTimeout(startGapControls,100);return;}
+        const locationSelect=document.getElementById("gapLocation");
+        document.getElementById("allRoadLines").onchange=()=>{applyRoadVisibility();updateLabels();};
+        let locations=[];
         const popup = new kakao.maps.InfoWindow({removable:true});
         let lines;
         toggle.onchange = async () => {
@@ -10426,6 +10431,7 @@ const gunsanStorage = {
               const response = await fetch("data/route-gaps.geojson");
               if (!response.ok) throw Error();
               const data = await response.json();
+              locations=data.features;
               lines = data.features.map(({geometry,properties:p}) => {
                 const line = new kakao.maps.Polyline({path:geometry.coordinates.map(([lng,lat])=>new kakao.maps.LatLng(lat,lng)),strokeColor:"#ae1854",strokeWeight:7,strokeOpacity:1,zIndex:150});
                 kakao.maps.event.addListener(line,"click",event=>{
@@ -10434,6 +10440,7 @@ const gunsanStorage = {
                   info.textContent=p.노선1+" ↔ "+p.노선2+" · 후보 간격 "+p.끝점간거리_m+" m";
                   popup.setContent(info); popup.setPosition(event.latLng); popup.open(map);
                 });
+                locationSelect.add(new Option(p.후보번호+" · "+p.노선1+" ↔ "+p.노선2+" ("+p.끝점간거리_m+"m)",String(locationSelect.options.length)));
                 return line;
               });
             }
@@ -10442,6 +10449,17 @@ const gunsanStorage = {
           } catch { toggle.checked=false; alert("단절구간 자료를 불러올 수 없습니다."); }
           finally { toggle.disabled=false; }
         };
+        locationSelect.onchange=async()=>{
+          if(!locationSelect.value)return;
+          toggle.checked=true; await toggle.onchange();
+          const feature=locations[Number(locationSelect.value)-1];
+          const center=new kakao.maps.LatLng(feature.properties.위도,feature.properties.경도);
+          map.setLevel(2); map.setCenter(center);
+          const info=document.createElement("div");info.style.padding="8px";info.textContent=locationSelect.selectedOptions[0].text;
+          popup.setContent(info);popup.setPosition(center);popup.open(map);
+        };
+        toggle.onchange();
+        };startGapControls();
       })();
 
 
@@ -17034,6 +17052,7 @@ const gunsanStorage = {
           }
 
           const visible =
+            !road._listHidden && document.getElementById("allRoadLines")?.checked !== false &&
             LAYERS[road.layerId].visible &&
             isRoadDatasetVisible(road) &&
             roadStatusFilters[road.statusKey] &&
@@ -17062,7 +17081,8 @@ const gunsanStorage = {
 
           if (selected && !selected.roads.some(function(road) {
             return (
-              LAYERS[road.layerId].visible &&
+              !road._listHidden && document.getElementById("allRoadLines")?.checked !== false &&
+            LAYERS[road.layerId].visible &&
               isRoadDatasetVisible(road) &&
               roadStatusFilters[road.statusKey] &&
               isRoadLayerVisibleAtScale(road.layerId) &&
@@ -18959,7 +18979,13 @@ const gunsanStorage = {
               selectGroup(group.key);
             };
 
-            container.appendChild(button);
+            const row=document.createElement("div");
+            row.className=button.className;row.dataset.key=group.key;
+            button.className="road-name-select";button.style.cssText="background:transparent;border:0;cursor:pointer;font:inherit";
+            const check=document.createElement("input"); check.type="checkbox";check.checked=!group.roads.some(road=>road._listHidden);
+            check.setAttribute("aria-label",mainText+" 도로라인 표시");
+            check.onchange=()=>{group.roads.forEach(road=>{road._listHidden=!check.checked});applyRoadVisibility();updateLabels();};
+            row.append(check,button);container.appendChild(row);
           });
       }
 
@@ -26176,6 +26202,10 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
   const racksPage=document.createElement('div');racksPage.id='roadMenuRacksPage';racksPage.className='road-menu-page';racksPage.innerHTML='<p>보관대를 불러오는 중입니다.</p>';
   const crossingsPage=document.createElement('div');crossingsPage.id='roadMenuCrossingsPage';crossingsPage.className='road-menu-page';crossingsPage.innerHTML='<p>횡단도로를 불러오는 중입니다.</p>';
 
+  const gapPanel=document.createElement("div");
+  gapPanel.style.cssText="padding:10px;background:#fff3f7;color:#63133b";
+  gapPanel.innerHTML='<label><input id="allRoadLines" type="checkbox" checked> 도로라인 표시</label><br><label><input type="checkbox" id="gapToggle"> 단절구간 표시</label><br><select id="gapLocation" aria-label="단절구간 위치" style="max-width:100%"><option value="">단절구간 위치 선택 (28곳)</option></select>';
+  roadPage.appendChild(gapPanel);
   [searchWrap, kindFilters, resultSummary, listContent].forEach(function(el) {
     roadPage.appendChild(el);
   });
