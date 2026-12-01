@@ -10045,7 +10045,7 @@ const gunsanStorage = {
   <script src="crossing-model.js?v=20261123-6"></script>
   <link rel="stylesheet" href="bike-racks.css?v=20261123-6">
   <script src="rack-table.js?v=20261123-6"></script>
-  <script src="gap-editor.js?v=visible-list3"></script>
+  <script src="gap-editor.js?v=gap-panel4"></script>
   <script src="bike-racks.js?v=20261123-6"></script>
   <script src="cloud-storage.js?v=gaps2"></script>
   <script src="bike-options.js?v=20261020-34"></script>
@@ -10425,7 +10425,13 @@ const gunsanStorage = {
         if(!toggle){setTimeout(startGapControls,100);return;}
         document.getElementById("allRoadLines").onchange=()=>{applyRoadVisibility();updateLabels();};
         document.getElementById("plannedToggle").onchange=()=>{applyRoadVisibility();updateLabels();};
-        installGapEditor(map);
+        installGapEditor(map,(feature,line)=>{
+          resetSelection();closeRoadPopup();
+          const coords=feature.geometry.coordinates;
+          const position=c=>c[1].toFixed(6)+", "+c[0].toFixed(6);
+          createFixedRoadPopup('<div class="road-popup"><div class="popup-drag-handle popup-header"><button class="popup-close" onclick="closeRoadPopup()">×</button><div class="popup-eyebrow">단절구간</div><div class="popup-title">'+escapeHTML(feature.properties.name)+'</div></div><div class="road-attributes">'+row("구분","단절구간")+row("연장",(line.getLength()/1000).toFixed(3)," km")+row("기점 (위도, 경도)",position(coords[0]))+row("종점 (위도, 경도)",position(coords[coords.length-1]))+'</div></div>');
+          collapseRoadListForMobileSelection();
+        });
         };startGapControls();
       })();
 
@@ -26194,12 +26200,14 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
     row.append(box,tab);layerTabs.append(row);return pane;
   });
   function selectLayer(index){
+    const selector=document.getElementById("roadCategorySelect");if(selector)selector.selectedIndex=index;
     panes.forEach((pane,i)=>{pane.hidden=i!==index;layerTabs.children[i].lastChild.setAttribute("aria-pressed",String(i===index));});
     if(index===2)window.refreshPlannedRoadList?.();
   }
   panes[1].innerHTML='<div id="gapLocation" aria-label="단절구간 목록">불러오는 중…</div>';
   panes[2].innerHTML='<div id="plannedRoadList"></div>';
   [searchWrap,kindFilters,resultSummary,listContent].forEach(el=>panes[0].append(el));
+  window.selectBikeLayer=selectLayer;
   selectLayer(0);
 
   // 도로목록 페이지 상단에 기존/변경 도로구간 비교 레이어 관리 영역을 배치함.
@@ -26501,7 +26509,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
     '<label class="road-category-select-label" for="roadCategorySelect">도로구분</label>' +
     '<div class="road-category-select-wrap">' +
       '<select id="roadCategorySelect" aria-label="도로구분 선택">' +
-        '<option value="rural" selected>자전거도로</option>' +
+        '<option value="rural" selected>자전거도로</option><option value="gap">단절구간</option><option value="planned">신규자전거도로</option>' +
       '</select>' +
     '</div>';
 
@@ -26519,7 +26527,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
   cityDetail.appendChild(cityList);
   ruralDetail.appendChild(ruralTitle);
   ruralDetail.appendChild(ruralList);
-  listContent.insertBefore(home, listContent.firstChild);
+  document.querySelector(".bike-layer-tabs").before(home);
   listContent.insertBefore(cityDetail, document.getElementById("searchEmpty"));
   listContent.insertBefore(ruralDetail, document.getElementById("searchEmpty"));
 
@@ -26546,7 +26554,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
         searchInput.value = "";
         searchInput.dispatchEvent(new Event("input", { bubbles: true }));
       }
-      setCategoryMode(this.value);
+      const index=this.selectedIndex;setCategoryMode("rural");window.selectBikeLayer(index);
       if (typeof showAllRoadList === "function") {
         showAllRoadList();
         if (typeof updateRoadSearchCount === "function") updateRoadSearchCount();

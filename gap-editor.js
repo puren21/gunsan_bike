@@ -1,4 +1,4 @@
-function installGapEditor(map) {
+function installGapEditor(map,showProperties) {
   const $ = id => document.getElementById(id);
   const panel = $('gapLocation').parentElement;
   const select = $('gapLocation'), toggle = $('gapToggle');
@@ -18,8 +18,9 @@ function installGapEditor(map) {
     if(!collection().length)select.textContent='등록된 단절구간이 없습니다.';
     for(const f of collection()){
       const row=document.createElement('button');row.type='button';row.textContent=f.properties.name;
-      row.onclick=()=>{toggle.checked=true;paint();const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);};select.append(row);
-      if(toggle.checked)drawings.push(new kakao.maps.Polyline({map,path:pathOf(f),strokeColor:'#ae1854',strokeWeight:7,zIndex:150}));
+      const line=new kakao.maps.Polyline({map:toggle.checked?map:null,path:pathOf(f),strokeColor:'#ae1854',strokeWeight:7,zIndex:150});drawings.push(line);
+      kakao.maps.event.addListener(line,'click',()=>showProperties(f,line));
+      row.onclick=()=>{toggle.checked=true;line.setMap(map);paint();const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);showProperties(f,line);};select.append(row);
     }
   }
   toggle.onchange=paint;
