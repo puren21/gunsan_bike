@@ -10042,6 +10042,7 @@ const gunsanStorage = {
   <script src="crossing-model.js?v=20261123-6"></script>
   <link rel="stylesheet" href="bike-racks.css?v=20261123-6">
   <script src="rack-table.js?v=20261123-6"></script>
+  <script src="gap-editor.js?v=manual1"></script>
   <script src="bike-racks.js?v=20261123-6"></script>
   <script src="cloud-storage.js?v=20261123-6"></script>
   <script src="bike-options.js?v=20261020-34"></script>
@@ -10419,46 +10420,8 @@ const gunsanStorage = {
         const startGapControls=()=>{
         const toggle = document.getElementById("gapToggle");
         if(!toggle){setTimeout(startGapControls,100);return;}
-        const locationSelect=document.getElementById("gapLocation");
         document.getElementById("allRoadLines").onchange=()=>{applyRoadVisibility();updateLabels();};
-        let locations=[];
-        const popup = new kakao.maps.InfoWindow({removable:true});
-        let lines;
-        toggle.onchange = async () => {
-          toggle.disabled = true;
-          try {
-            if (!lines) {
-              const response = await fetch("data/route-gaps.geojson?v=facility-review");
-              if (!response.ok) throw Error();
-              const data = await response.json();
-              locations=data.features;
-              lines = data.features.map(({geometry,properties:p}) => {
-                const line = new kakao.maps.Polyline({path:geometry.coordinates.map(([lng,lat])=>new kakao.maps.LatLng(lat,lng)),strokeColor:p.구분==="양끝 연결 단절 의심"?"#ae1854":"#bf7422",strokeWeight:7,strokeOpacity:1,zIndex:150});
-                kakao.maps.event.addListener(line,"click",event=>{
-                  const info=document.createElement("div");
-                  info.style.cssText="padding:12px 28px 12px 12px;white-space:nowrap";
-                  info.textContent=p.노선명+" · "+p.구분+" · "+p.원문;
-                  popup.setContent(info); popup.setPosition(event.latLng); popup.open(map);
-                });
-                locationSelect.add(new Option(p.구분+" · "+p.노선명,String(locationSelect.options.length)));
-                return line;
-              });
-            }
-            popup.close();
-            lines.forEach(line=>line.setMap(toggle.checked ? map : null));
-          } catch { toggle.checked=false; alert("단절구간 자료를 불러올 수 없습니다."); }
-          finally { toggle.disabled=false; }
-        };
-        locationSelect.onchange=async()=>{
-          if(!locationSelect.value)return;
-          toggle.checked=true; await toggle.onchange();
-          const feature=locations[Number(locationSelect.value)-1];
-          const center=new kakao.maps.LatLng(feature.properties.위도,feature.properties.경도);
-          map.setLevel(2); map.setCenter(center);
-          const info=document.createElement("div");info.style.padding="8px";info.textContent=locationSelect.selectedOptions[0].text;
-          popup.setContent(info);popup.setPosition(center);popup.open(map);
-        };
-        toggle.onchange();
+        installGapEditor(map,getRoadGithubToken);
         };startGapControls();
       })();
 
@@ -26202,7 +26165,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
 
   const gapPanel=document.createElement("div");
   gapPanel.style.cssText="padding:10px;background:#fff3f7;color:#63133b";
-  gapPanel.innerHTML='<label><input id="allRoadLines" type="checkbox" checked> 도로라인 표시</label><br><label><input type="checkbox" id="gapToggle"> 단절구간 표시</label><br><select id="gapLocation" aria-label="단절구간 위치" style="max-width:100%"><option value="">시설부재·단절후보 위치 선택</option></select>';
+  gapPanel.innerHTML='<label><input id="allRoadLines" type="checkbox" checked> 도로라인 표시</label><br><label><input type="checkbox" id="gapToggle"> 단절구간 표시</label><br><select id="gapLocation" aria-label="단절구간 위치" style="max-width:100%"><option value="">직접 입력한 단절구간</option></select>';
   roadPage.appendChild(gapPanel);
   [searchWrap, kindFilters, resultSummary, listContent].forEach(function(el) {
     roadPage.appendChild(el);
