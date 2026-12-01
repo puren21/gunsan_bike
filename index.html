@@ -11483,7 +11483,7 @@ const gunsanStorage = {
 
       function isPlanned(props) {
         const clean=value=>String(value??"").replace(/\s+/g,"");
-        return clean(props.구분||props.GUBUN||props.자전거도로)==="기타" && clean(props.특이사항||props.비고)==="향후계획";
+        return clean(props.구분||props.GUBUN||props.gubun||props.자전거도로)==="기타";
       }
       function isRoadDatasetVisible(road) {
         if (!road || road._listHidden || document.getElementById(isPlanned(road.properties||{})?"plannedToggle":"allRoadLines")?.getAttribute("aria-pressed") === "false") return false;
