@@ -10042,9 +10042,9 @@ const gunsanStorage = {
   <script src="crossing-model.js?v=20261123-6"></script>
   <link rel="stylesheet" href="bike-racks.css?v=20261123-6">
   <script src="rack-table.js?v=20261123-6"></script>
-  <script src="gap-editor.js?v=manual1"></script>
+  <script src="gap-editor.js?v=shared2"></script>
   <script src="bike-racks.js?v=20261123-6"></script>
-  <script src="cloud-storage.js?v=20261123-6"></script>
+  <script src="cloud-storage.js?v=gaps2"></script>
   <script src="bike-options.js?v=20261020-34"></script>
   <script src="bike-tools.js?v=20261123-6"></script>
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=7ee4bab8cd4d6be6d0d68a49e9b4502b&libraries=services&autoload=false"
@@ -10421,7 +10421,7 @@ const gunsanStorage = {
         const toggle = document.getElementById("gapToggle");
         if(!toggle){setTimeout(startGapControls,100);return;}
         document.getElementById("allRoadLines").onchange=()=>{applyRoadVisibility();updateLabels();};
-        installGapEditor(map,getRoadGithubToken);
+        installGapEditor(map);
         };startGapControls();
       })();
 

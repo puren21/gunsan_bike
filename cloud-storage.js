@@ -49,6 +49,8 @@ async function loadSnapshot(){
 }
 const cloud=window.GunsanCloud={
  normalizeData:normalizeWidths,
+ async loadGaps(){return await request('/rest/v1/gunsan_bike_gaps?select=id,name,coords&order=name,id');},
+ async insertGap(row){return await request('/rest/v1/gunsan_bike_gaps',{method:'POST',token:await token(),body:row});},
  get revision(){return revision;},get loggedIn(){return !!session;},get email(){return session?.user?.email||'';},
  subscribe(fn){listeners.add(fn);},
  // Initialization is single-flight. Never advance an active editor's baseline by reloading.
