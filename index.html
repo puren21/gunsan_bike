@@ -9753,7 +9753,7 @@ const gunsanStorage = {
     </div>
 
     <div class="road-kind-filters" aria-label="도로 종류 필터">
-      <button type="button" class="road-kind-filter active" data-kind="city">시도</button>
+
       <button type="button" class="road-kind-filter active" data-kind="myeon">전용차로</button>
       <button type="button" class="road-kind-filter active" data-kind="ri">우선도로</button>
       <button type="button" class="road-kind-filter active" data-kind="farm">겸용도로(분리)</button>
@@ -26502,7 +26502,6 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
     '<div class="road-category-select-wrap">' +
       '<select id="roadCategorySelect" aria-label="도로구분 선택">' +
         '<option value="rural" selected>자전거도로</option>' +
-        '<option value="city">시도</option>' +
       '</select>' +
     '</div>';
 
@@ -26528,7 +26527,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
   const categorySelect = home.querySelector("#roadCategorySelect");
 
   function setCategoryMode(mode) {
-    categoryMode = mode === "city" ? "city" : "rural";
+    categoryMode = "rural";
     window.sacheonRoadCategoryMode = categoryMode;
     home.classList.add("is-visible");
     cityDetail.classList.toggle("is-visible", categoryMode === "city");
