@@ -33,22 +33,22 @@ function installGapEditor(map,showProperties) {
     if(!collection().length)select.textContent='등록된 단절구간이 없습니다.';
     for(const f of collection()){
       const row=document.createElement('button');row.type='button';row.textContent=f.properties.name;
-      const line=new kakao.maps.Polyline({map:toggle.checked?map:null,path:pathOf(f),strokeColor:'#ae1854',strokeWeight:7,zIndex:150,clickable:true});drawings.push(line);
+      const line=new kakao.maps.Polyline({map:toggle.getAttribute("aria-pressed")==="true"?map:null,path:pathOf(f),strokeColor:'#ae1854',strokeWeight:7,zIndex:150,clickable:true});drawings.push(line);
       kakao.maps.event.addListener(line,'click',()=>{if(active||busy)return;kakao.maps.event.preventMap();choose(f,line);});
-      row.onclick=()=>{toggle.checked=true;drawings.forEach(l=>l.setMap(map));const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);choose(f,line);};select.append(row);
+      row.onclick=()=>{window.selectBikeLayer(1);drawings.forEach(l=>l.setMap(map));const bounds=new kakao.maps.LatLngBounds();pathOf(f).forEach(p=>bounds.extend(p));map.setBounds(bounds);choose(f,line);};select.append(row);
     }
   }
   const surface=$('map');
   let start=null;
   surface.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];},true);
   surface.addEventListener('click',e=>{
-    if(active||busy||!toggle.checked||panel.hidden||!start)return;
+    if(active||busy||toggle.getAttribute("aria-pressed")!=="true"||panel.hidden||!start)return;
     if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;
     const bounds=surface.getBoundingClientRect(), x=e.clientX-bounds.left,y=e.clientY-bounds.top;
     if(pickNear(x,y))e.stopImmediatePropagation();
   },true);
   window.pickGapAt=position=>{
-    if(active||busy||!toggle.checked||panel.hidden)return false;
+    if(active||busy||toggle.getAttribute("aria-pressed")!=="true"||panel.hidden)return false;
     const point=map.getProjection().containerPointFromCoords(position);
     return pickNear(point.x,point.y);
   };
@@ -79,9 +79,9 @@ function installGapEditor(map,showProperties) {
   }
   function begin(feature){
     if(active||busy)return;
-    closeRoadPopup();window.selectBikeLayer?.(1);editing=feature;active=true;
+    closeRoadPopup();editing=feature;active=true;
     points=feature?feature.geometry.coordinates.map(p=>p.slice()):[];
-    toggle.checked=true;paint();$('gapName').value=feature?.properties.name||'';
+    window.selectBikeLayer(1);paint();$('gapName').value=feature?.properties.name||'';
     $('gapDraft').hidden=false;$('gapDraw').disabled=true;map.setCursor('crosshair');
     draft=new kakao.maps.Polyline({map,path:[],strokeColor:'#ed6825',strokeWeight:6,zIndex:320});
     points.forEach((_,i)=>addHandle(i));refresh();$('gapName').focus();
