@@ -9675,6 +9675,27 @@ const gunsanStorage = {
 <style>
 .bike-layer-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px}.bike-layer-tabs>div{display:flex;align-items:center;gap:3px}.bike-layer-tabs button,#plannedRoadList button{padding:7px 5px;border:0;background:#f1f4f5;cursor:pointer;border-radius:5px}.bike-layer-tabs button[aria-pressed=false]{background:transparent;color:#333;box-shadow:inset 0 0 0 1px #ccc}.bike-layer-tabs button[aria-pressed=true]{background:#174f55;color:white}
 #roadMenuRoadPage section[hidden]{display:none!important}#plannedRoadList{display:grid;gap:4px;padding:8px}#plannedRoadList button{text-align:left}#gapRoadPane{padding:8px}#gapLocation{max-width:100%} #plannedRoadList button,#gapLocation button{display:block;width:100%;text-align:left;font-family:inherit;font-weight:400;font-size:16px!important;line-height:1.3;min-height:50px;padding:11px 12px;border:0;border-bottom:1px solid #dee5e5;background:white;cursor:pointer}
+
+/* The layer panes share one scroll area, including on the short mobile panel. */
+#listPanel #roadMenuRoadPage.active {
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+#roadMenuRoadPage > * {
+  flex-shrink: 0;
+}
+#listPanel #roadMenuRoadPage #listContent {
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+@media (max-width: 700px) {
+  #listPanel > .bike-resize-e,
+  #listPanel > .bike-resize-w {
+    display: none;
+  }
+}
 </style></head>
 
 <body>
