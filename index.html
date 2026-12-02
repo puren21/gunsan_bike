@@ -10049,7 +10049,7 @@ const gunsanStorage = {
   <script src="bike-racks.js?v=20261123-6"></script>
   <script src="cloud-storage.js?v=gaps3"></script>
   <script src="bike-options.js?v=20261020-34"></script>
-  <script src="bike-tools.js?v=gap-hit7"></script>
+  <script src="bike-tools.js?v=route-visibility1"></script>
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=7ee4bab8cd4d6be6d0d68a49e9b4502b&libraries=services&autoload=false"
     onerror="showAppError('카카오 지도를 불러오지 못했습니다', '인터넷 연결, 카카오 API 사용 설정·쿼터, JavaScript SDK 도메인을 확인해 주세요.')"></script>
 
@@ -10430,8 +10430,16 @@ const gunsanStorage = {
         const startGapControls=()=>{
         const toggle = document.getElementById("gapToggle");
         if(!toggle){setTimeout(startGapControls,100);return;}
-        document.getElementById("allRoadLines").onchange=()=>{applyRoadVisibility();updateLabels();};
-        document.getElementById("plannedToggle").onchange=()=>{applyRoadVisibility();updateLabels();};
+        function refreshRouteLayers() {
+          allRoads.forEach(road => {
+            if (!isRoadDatasetVisible(road)) setRoadObjectMap(road, false);
+          });
+          applyRoadVisibility();
+          updateLabels();
+          window.dispatchEvent(new Event("bike-route-visibility"));
+        }
+        document.getElementById("allRoadLines").onchange = refreshRouteLayers;
+        document.getElementById("plannedToggle").onchange = refreshRouteLayers;
         installGapEditor(map,(feature,line,actions)=>{
           resetSelection();closeRoadPopup();
           const coords=feature.geometry.coordinates;
@@ -11485,8 +11493,12 @@ const gunsanStorage = {
         const clean=value=>String(value??"").replace(/\s+/g,"");
         return clean(props.구분||props.GUBUN||props.gubun||props.자전거도로)==="기타";
       }
+      function routeLayerEnabled(properties) {
+        const id = isPlanned(properties) ? "plannedToggle" : "allRoadLines";
+        return document.getElementById(id)?.getAttribute("aria-pressed") !== "false";
+      }
       function isRoadDatasetVisible(road) {
-        if (!road || road._listHidden || document.getElementById(isPlanned(road.properties||{})?"plannedToggle":"allRoadLines")?.getAttribute("aria-pressed") === "false") return false;
+        if (!road || road._listHidden || !routeLayerEnabled(road.properties || {})) return false;
         if (road.layerId === "rural") return changedRoadDatasetVisible;
         return true;
       }
@@ -25872,7 +25884,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
       });
       window.installBikeTools({
         map, ready: Promise.all([roadsReadyPromise, townshipBoundaryReadyPromise]),
-        categories: BIKE_CATEGORIES, normalizeCategory: normalizeBikeCategory,
+        categories: BIKE_CATEGORIES, normalizeCategory: normalizeBikeCategory, routeLayerEnabled,
         read: buildCurrentChangedRoadGeoJSON, replace: replaceChangedRoadDatasetNow,
         get sharedRoadsLoaded() { return sharedRoadsLoaded; },
         showAllRoutes: function() {

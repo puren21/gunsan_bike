@@ -279,10 +279,20 @@ window.installBikeTools = function(api) {
   function line(path,options={}) {
     const obj=new kakao.maps.Polyline({map,path:path.map(point),strokeColor:'#E60045',strokeWeight:5,zIndex:900,...options});overlays.push(obj);return obj;
   }
+  function visibleFeature(feature) {
+    return api.routeLayerEnabled(feature.properties);
+  }
+  window.addEventListener('bike-route-visibility', () => {
+    if (editing || selected.size) {
+      snapIndicator.setMap(null);
+      paint();
+    }
+  });
   function paint() {
     removeOverlays();if(!editing&&!selected.size)return;
     const selectionColor=map.getMapTypeId()===kakao.maps.MapTypeId.ROADMAP?'#FF3DBB':'#FFFF00';
     dataset.features.forEach(f=>{
+      if(!visibleFeature(f))return;
       const picked=selected.has(idOf(f));if(!editing&&!picked)return;
       const category=idOf(f)===activeId&&attrDirty?$('bikeRouteCategory').value:api.normalizeCategory(f.properties['구분']||f.properties.GUBUN||f.properties['자전거도로']);
       const color=api.colorForCategory(category);
@@ -302,17 +312,17 @@ window.installBikeTools = function(api) {
       });
     });
     const selectedFeature=active();
-    if(selectedFeature&&selected.has(idOf(selectedFeature))){
+    if(selectedFeature&&visibleFeature(selectedFeature)&&selected.has(idOf(selectedFeature))){
       const paths=G.paths(selectedFeature).map(path=>({path,length:path.slice(1).reduce((sum,c,i)=>sum+G.distance(path[i],c),0)})).sort((a,b)=>b.length-a.length);
       if(paths.length){const {path,length}=paths[0];let remaining=length/2,center=path[0];for(let i=1;i<path.length;i++){const segment=G.distance(path[i-1],path[i]);if(remaining<=segment&&segment>0){const ratio=remaining/segment;center=[path[i-1][0]+(path[i][0]-path[i-1][0])*ratio,path[i-1][1]+(path[i][1]-path[i-1][1])*ratio];break;}remaining-=segment;}
         const label=document.createElement('div');label.className='bike-selection-label';label.textContent='선택 · '+nameOf(selectedFeature);label.style.borderColor=selectionColor;const badge=new kakao.maps.CustomOverlay({map,position:point(center),content:label,xAnchor:.5,yAnchor:1.7,zIndex:945});overlays.push(badge);
       }
     }
     if(!editing)return;
-    if(mode==='connect'&&selected.size>=2){try{const preview=connection();preview.bridges.forEach((bridge,i)=>{if(G.distance(bridge[0],bridge[1])<.0001)return;line(bridge,{strokeColor:'#FFFFFF',strokeWeight:8,zIndex:929});line(bridge,{strokeColor:'#D78713',strokeWeight:4,strokeStyle:'dash',zIndex:930});const label=document.createElement('div');label.className='bike-connect-preview';label.textContent='연결 '+(i+1)+' · '+G.distance(bridge[0],bridge[1]).toFixed(1)+' m';const a=bridge[0],b=bridge[1];const overlay=new kakao.maps.CustomOverlay({map,position:point([(a[0]+b[0])/2,(a[1]+b[1])/2]),content:label,xAnchor:.5,yAnchor:1.5,zIndex:940});overlays.push(overlay);});}catch(e){msg(e.message,true);}}
+    if(mode==='connect'&&selected.size>=2&&dataset.features.filter(f=>selected.has(idOf(f))).every(visibleFeature)){try{const preview=connection();preview.bridges.forEach((bridge,i)=>{if(G.distance(bridge[0],bridge[1])<.0001)return;line(bridge,{strokeColor:'#FFFFFF',strokeWeight:8,zIndex:929});line(bridge,{strokeColor:'#D78713',strokeWeight:4,strokeStyle:'dash',zIndex:930});const label=document.createElement('div');label.className='bike-connect-preview';label.textContent='연결 '+(i+1)+' · '+G.distance(bridge[0],bridge[1]).toFixed(1)+' m';const a=bridge[0],b=bridge[1];const overlay=new kakao.maps.CustomOverlay({map,position:point([(a[0]+b[0])/2,(a[1]+b[1])/2]),content:label,xAnchor:.5,yAnchor:1.5,zIndex:940});overlays.push(overlay);});}catch(e){msg(e.message,true);}}
 
     if(capture.length)line(capture,{strokeColor:mode==='split'?'#D72973':'#1676D2',strokeWeight:4,strokeStyle:'dash',zIndex:920});
-    const f=active();if(mode==='vertex'&&f) {
+    const f=active();if(mode==='vertex'&&f&&visibleFeature(f)) {
       (G.paths(f)[part]||[]).forEach((c,i)=>{
         const svg='<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><rect x="2" y="2" width="10" height="10" fill="white" stroke="#e55b00" stroke-width="2"/></svg>';
         const image=new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),new kakao.maps.Size(14,14));
@@ -353,7 +363,7 @@ window.installBikeTools = function(api) {
   const snapIndicator=new kakao.maps.CustomOverlay({content:snapElement,xAnchor:0.5,yAnchor:0.5,zIndex:1200});
   function snap(c,skipId=null,skipPart=-1,skipIndex=-1) {
     if(!$('bikeSnapCheck').checked){snapIndicator.setMap(null);return c;}
-    const entries=dataset.features.flatMap(f=>G.paths(f).map((path,part)=>({id:idOf(f),part,path})));
+    const entries=dataset.features.filter(visibleFeature).flatMap(f=>G.paths(f).map((path,part)=>({id:idOf(f),part,path})));
     const result=G.snapToPaths(entries,c,project,20,{id:skipId,part:skipPart,index:skipIndex});
     if(result){snapLabel.textContent=(result.kind==='segment'?'선 위에 연결 · ':'끝점·꼭지점에 연결 · ')+(mode==='vertex'?'놓으세요':'클릭하세요');snapIndicator.setPosition(point(result.coordinate));snapIndicator.setMap(map);return result.coordinate;}
     snapIndicator.setMap(null);return c;
@@ -378,13 +388,13 @@ window.installBikeTools = function(api) {
     if(!editing||busy)return;
     if(mode==='draw'||mode==='split') {capture.push(snap(c));captureCursor=c;paint();return;}
     if(mode==='vertex') {
-      const f=active();if(!f)return;const path=G.paths(f)[part],near=G.nearest(path,snap(c,idOf(f),part),project);
+      const f=active();if(!f||!visibleFeature(f))return;const path=G.paths(f)[part],near=G.nearest(path,snap(c,idOf(f),part),project);
       if(!near||near.distance>18){msg('선택한 라인 가까이를 클릭해 꼭지점을 추가하세요.',true);return;}
       if(near.t<0.00001||near.t>0.99999)return;
       if(!commitAttributes())return;checkpoint();path.splice(near.index,0,near.coordinate);dirty=true;paint();return;
     }
     if(!id) {
-      let nearest=null;dataset.features.forEach(f=>G.paths(f).forEach((path,j)=>{const n=G.nearest(path,c,project);if(n&&n.distance<=14&&(!nearest||n.distance<nearest.distance))nearest={id:idOf(f),part:j,distance:n.distance};}));
+      let nearest=null;dataset.features.filter(visibleFeature).forEach(f=>G.paths(f).forEach((path,j)=>{const n=G.nearest(path,c,project);if(n&&n.distance<=14&&(!nearest||n.distance<nearest.distance))nearest={id:idOf(f),part:j,distance:n.distance};}));
       if(nearest){id=nearest.id;partIndex=nearest.part;}
     }
     if(id)selectFeature(id,mode==='multi'||mode==='merge'||mode==='connect'||shift,partIndex);
