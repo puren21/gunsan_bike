@@ -10070,7 +10070,7 @@ const gunsanStorage = {
   <script src="bike-racks.js?v=20261211-default-off-1"></script>
   <script src="cloud-storage.js?v=gaps3"></script>
   <script src="bike-options.js?v=20261020-34"></script>
-  <script src="bike-tools.js?v=20261211-road-presence-1"></script>
+  <script src="bike-tools.js?v=20261211-road-presence-filter-2"></script>
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=7ee4bab8cd4d6be6d0d68a49e9b4502b&libraries=services&autoload=false"
     onerror="showAppError('카카오 지도를 불러오지 못했습니다', '인터넷 연결, 카카오 API 사용 설정·쿼터, JavaScript SDK 도메인을 확인해 주세요.')"></script>
 
@@ -11514,7 +11514,12 @@ const gunsanStorage = {
         const clean=value=>String(value??"").replace(/\s+/g,"");
         return clean(props.구분||props.GUBUN||props.gubun||props.자전거도로)==="기타";
       }
+      function roadPresenceMatches(properties) {
+        const filter=document.getElementById("roadPresenceFilter")?.value||"";
+        return !filter || (properties["자전거도로 유무"]||"유")===filter;
+      }
       function routeLayerEnabled(properties) {
+        if (!roadPresenceMatches(properties)) return false;
         const id = isPlanned(properties) ? "plannedToggle" : "allRoadLines";
         return document.getElementById(id)?.getAttribute("aria-pressed") !== "false";
       }
@@ -16548,12 +16553,14 @@ const gunsanStorage = {
       }
 
       function isRoadGroupKindVisible(group) {
+        if(group && group.roads && !group.roads.some(road=>roadPresenceMatches(road.properties||{}))) return false;
         const key = getRoadKindKeyFromGroup(group);
         return !key || roadKindFilters[key] !== false;
       }
 
       function isRoadObjectKindVisible(road) {
         if (!road) return true;
+        if (!roadPresenceMatches(road.properties||{})) return false;
         if (road.layerId === "city") return roadKindFilters.city !== false;
 
         const props = road.properties || {};
@@ -16597,6 +16604,8 @@ const gunsanStorage = {
         });
       });
 
+
+      window.addEventListener("change",function(event){if(event.target.id!=="roadPresenceFilter")return;refreshRoadKindFilterResult();window.dispatchEvent(new Event("bike-route-visibility"));});
 
       roadSearch.addEventListener("input", function () {
         const query = this.value.trim();
@@ -20159,6 +20168,7 @@ const gunsanStorage = {
           values.width = data.get("widthSelected") || data.get("width") || "";
           values.sidewalkWidth = data.get("sidewalkWidth") ?? "";
           values.effectiveWidth = data.get("effectiveWidth") ?? "";
+          values.roadPresence = data.get("roadPresence") || "유";
           values.length = formatRoadDataLengthKm(roadGeometryLengthKm(road));
           values.start = data.get("start") || "";
           values.end = data.get("end") || "";
@@ -20438,6 +20448,7 @@ const gunsanStorage = {
           if (values.width !== undefined) { props["도로폭원"]=values.width;delete props["도로폭"]; }
           if (values.sidewalkWidth !== undefined) props["보도폭원"]=values.sidewalkWidth;
           if (values.effectiveWidth !== undefined) props["유효폭원"]=values.effectiveWidth;
+          if (values.roadPresence !== undefined) props["자전거도로 유무"]=values.roadPresence;
           if (values.length !== undefined) setPropertyValue(props, ["연장"], "연장", values.length);
           if (values.start !== undefined) setPropertyValue(props, ["기점"], "기점", values.start);
           if (values.end !== undefined) setPropertyValue(props, ["종점"], "종점", values.end);
@@ -21244,6 +21255,7 @@ const gunsanStorage = {
           values.width = data.get("widthSelected") || data.get("width") || "";
           values.sidewalkWidth = data.get("sidewalkWidth") ?? "";
           values.effectiveWidth = data.get("effectiveWidth") ?? "";
+          values.roadPresence = data.get("roadPresence") || "유";
           values.length = formatRoadDataLengthKm(roadGeometryLengthKm(road));
           values.start = data.get("start") || "";
           values.end = data.get("end") || "";
@@ -23711,6 +23723,7 @@ const gunsanStorage = {
             attributeValues.width = editData.get("widthSelected") || editData.get("width") || "";
           attributeValues.sidewalkWidth = editData.get("sidewalkWidth") ?? "";
           attributeValues.effectiveWidth = editData.get("effectiveWidth") ?? "";
+          attributeValues.roadPresence = editData.get("roadPresence") || "유";
             attributeValues.length = formatRoadDataLengthKm(roadGeometryLengthKm(road));
             attributeValues.start = editData.get("start") || "";
             attributeValues.end = editData.get("end") || "";
@@ -25077,6 +25090,7 @@ const gunsanStorage = {
         return '<form id="roadEditForm" class="popup-inline-edit-form">' +
           popupEditRow("노선명", "number", group.number, "text", null, true) +
           popupEditRow("구분", "gubun", bikeCategory(p), "select", BIKE_CATEGORIES) +
+          popupEditRow("자전거도로 유무", "roadPresence", p["자전거도로 유무"]||"유", "select", ["유","무"]) +
           popupEditRow("도로폭원", "widthSelected", p["도로폭원"] ?? p["도로폭"] ?? "", "text", null, false, "m") +
           popupEditRow("보도폭원", "sidewalkWidth", p["보도폭원"] ?? "", "text", null, false, "m") +
           popupEditRow("유효폭원", "effectiveWidth", p["유효폭원"] ?? "", "text", null, false, "m") +
@@ -25151,6 +25165,7 @@ const gunsanStorage = {
               : (
                 row("노선명", getNumber(current, group.layerId)) +
                 row("구분", bikeCategory(current)) +
+                row("자전거도로 유무", current["자전거도로 유무"]||"유") +
                 row("도로폭원", current["도로폭원"] ?? current["도로폭"], " m") +
                 row("보도폭원", current["보도폭원"], " m") +
                 row("유효폭원", current["유효폭원"], " m") +
@@ -26579,6 +26594,9 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-f
         '<option value="rural" selected>자전거도로</option><option value="gap">단절구간</option><option value="planned">신규자전거도로</option>' +
       '</select>' +
     '</div>';
+
+  const presence=document.createElement("label");presence.className="road-category-select-label";presence.style.cssText="display:block;margin-top:12px";presence.textContent="자전거도로 유무";
+  const presenceSelect=document.createElement("select");presenceSelect.id="roadPresenceFilter";presenceSelect.setAttribute("aria-label","자전거도로 유무 필터");presenceSelect.style.cssText="display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:white";presenceSelect.innerHTML='<option value="">전체</option><option value="유">유</option><option value="무">무</option>';presence.append(presenceSelect);home.append(presence);
 
   const cityDetail = document.createElement("div");
   cityDetail.className = "road-category-detail";
